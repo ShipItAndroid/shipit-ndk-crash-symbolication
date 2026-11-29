@@ -1,0 +1,156 @@
+{
+  "packageBase": "dev.shipit.ndkcrashsymbolication",
+  "summary": "A record parser whose C++ code dereferences a null table pointer and dies with SIGSEGV. On relaunch the app reads its own tombstone through ApplicationExitInfo (API 31+) and shows the crashing thread's frames as the device recorded them: the app's own frames have a pc offset and a BuildId but no function name, because the packaged library is stripped and the internal functions are hidden. The two flavors differ only in ndk.debugSymbolLevel: broken sets NONE, so the release bundle carries no native debug metadata; fixed sets FULL, so the build writes native-debug-symbols.zip and packs it into the bundle. scripts/symbolicate.sh runs ndk-stack on the host against the unstripped libraries and turns the same frames into function names and source lines.",
+  "breakDescription": "Tap 'Parse record (native)': the app dies with SIGSEGV inside librecordparser.so. Relaunch and tap 'Show last native crash': the top frames (expected: four) point into librecordparser.so with a pc offset and BuildId, and the function line reads '?? no symbol'. Platform frames below them are expected to show names (confirm at capture). The symbols card reads 'NONE': the release bundle ships no native debug symbols, so Play Console has nothing to match these frames against.",
+  "fixDescription": "The fixed flavor sets ndk { debugSymbolLevel = \"FULL\" }. The build then runs extractFixedReleaseNativeDebugMetadata and packs the debug metadata into the release bundle; for APK builds the zip lands in app/build/outputs/native-debug-symbols/<variant>/native-debug-symbols.zip. The on-device tombstone stays raw in both flavors; symbolication happens off-device. Locally, `bash scripts/symbolicate.sh` pipes `adb logcat -b crash -d` into ndk-stack with -sym pointing at app/build/intermediates/cxx/<build-type>/<hash>/obj/<abi>, which is expected to print read_checksum, decode_header and parse_record with file and line (not yet run; confirm at capture).",
+  "reproduces": true,
+  "flows": {
+    "cap-broken-native-crash": {
+      "variant": "broken",
+      "description": "The broken app shows the record parser. Tapping 'Parse record (native)' kills the process with a native SIGSEGV; the app disappears.",
+      "steps": [
+        {
+          "launch": true
+        },
+        {
+          "waitMs": 2000
+        },
+        {
+          "tapText": "Parse record (native)"
+        },
+        {
+          "waitMs": 4000
+        }
+      ]
+    },
+    "cap-broken-raw-frames": {
+      "variant": "broken",
+      "description": "Run after cap-broken-native-crash. The relaunched app reads its own tombstone and shows the signal and code name (SIGSEGV expected), the fault address and the backtrace: librecordparser.so frames with a pc offset, BuildId and '?? no symbol' in red; any frame the device could name shows in green. Scrolling down shows the symbols card reading NONE.",
+      "steps": [
+        {
+          "launch": true
+        },
+        {
+          "waitMs": 1500
+        },
+        {
+          "tapText": "Show last native crash"
+        },
+        {
+          "waitMs": 4000
+        },
+        {
+          "shell": "input swipe 540 1800 540 600 800"
+        },
+        {
+          "waitMs": 3000
+        }
+      ]
+    },
+    "cap-fixed-symbol-level": {
+      "variant": "fixed",
+      "description": "Run before any fixed crash. The fixed app's symbols card reads FULL in green and explains that the release build writes native-debug-symbols.zip while the device tombstone stays raw.",
+      "steps": [
+        {
+          "launch": true
+        },
+        {
+          "waitMs": 4000
+        }
+      ]
+    },
+    "cap-fixed-same-raw-frames": {
+      "variant": "fixed",
+      "description": "The fixed app crashes the same way and, after relaunch, shows the same unsymbolicated frames: the fix does not change the device tombstone, it gives Play Console and ndk-stack the symbols to resolve it.",
+      "steps": [
+        {
+          "launch": true
+        },
+        {
+          "waitMs": 1500
+        },
+        {
+          "tapText": "Parse record (native)"
+        },
+        {
+          "waitMs": 4000
+        },
+        {
+          "key": "BACK"
+        },
+        {
+          "shell": "am start -n dev.shipit.ndkcrashsymbolication.fixed/dev.shipit.demo.MainActivity"
+        },
+        {
+          "waitMs": 2000
+        },
+        {
+          "tapText": "Show last native crash"
+        },
+        {
+          "waitMs": 4000
+        }
+      ]
+    }
+  },
+  "snippets": {
+    "code-null-read": {
+      "description": "The bug: read_checksum indexes a checksum table that was never initialized, so the read faults with SIGSEGV. It is a hidden internal function, so a stripped library has no name for it.",
+      "file": "app/src/main/cpp/record_parser.cpp",
+      "startLine": 16,
+      "endLine": 24,
+      "highlight": [
+        21
+      ]
+    },
+    "code-symbol-level-none": {
+      "description": "Broken flavor: debugSymbolLevel NONE. The release bundle carries no native debug metadata, so Play Console cannot symbolicate.",
+      "file": "app/build.gradle.kts",
+      "startLine": 29,
+      "endLine": 36,
+      "highlight": [
+        34,
+        35,
+        36
+      ]
+    },
+    "code-symbol-level-full": {
+      "description": "Fixed flavor: debugSymbolLevel FULL. The build extracts debug info and symbol tables and packs them into the bundle.",
+      "file": "app/build.gradle.kts",
+      "startLine": 43,
+      "endLine": 49,
+      "highlight": [
+        47,
+        48,
+        49
+      ]
+    },
+    "code-read-tombstone": {
+      "description": "Reading the app's own tombstone: from API 31, ApplicationExitInfo for REASON_CRASH_NATIVE exposes the tombstone protobuf through getTraceInputStream().",
+      "file": "app/src/main/java/dev/shipit/demo/LastNativeCrash.kt",
+      "startLine": 38,
+      "endLine": 46,
+      "highlight": [
+        43,
+        44,
+        45
+      ]
+    },
+    "code-ndk-stack": {
+      "description": "Local symbolication: pipe the crash log buffer into ndk-stack with -sym pointing at the unstripped libraries AGP leaves under intermediates/cxx.",
+      "file": "scripts/symbolicate.sh",
+      "startLine": 17,
+      "endLine": 22,
+      "highlight": [
+        21,
+        22
+      ]
+    }
+  },
+  "notReproducible": [
+    "Play Console's Android vitals crash view cannot be shown from an emulator; those screens are owner captures of a real Play Console listing.",
+    "The emulator cannot show symbolication itself: the on-device tombstone is unsymbolicated in both flavors because the packaged library is stripped. The fix shows up off-device, in Play Console and in ndk-stack output on the host (a terminal capture via scripts/symbolicate.sh, not a phone flow).",
+    "Observed on this project's AGP 9.5.2: with debugSymbolLevel unset, bundleBrokenRelease still ran extractBrokenReleaseNativeSymbolTables and produced .so.sym files. The DSL reference (developer.android.com/reference/tools/gradle-api/9.0/com/android/build/api/dsl/Ndk) says the default is 'none'. CHECK for research before the script says unset means no symbols. The broken flavor therefore sets NONE explicitly.",
+    "Whether the system shows an 'app keeps stopping' dialog after the first native crash depends on the emulator image; the cap-fixed-same-raw-frames flow presses BACK to dismiss it if present."
+  ]
+}
