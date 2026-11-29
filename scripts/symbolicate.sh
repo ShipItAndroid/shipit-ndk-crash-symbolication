@@ -9,7 +9,8 @@ BUILD_TYPE="${2:-Debug}"
 NDK_VERSION="28.2.13676358"
 
 SDK_DIR="${ANDROID_HOME:-}"
-if [[ -z "$SDK_DIR" ]]; then
+if [[ -z "$SDK_DIR" ]]
+then
     SDK_DIR="$(sed -n 's/^sdk\.dir=//p' local.properties)"
 fi
 NDK_STACK="$SDK_DIR/ndk/$NDK_VERSION/ndk-stack"

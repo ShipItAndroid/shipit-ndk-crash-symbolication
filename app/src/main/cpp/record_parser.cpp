@@ -38,12 +38,13 @@ uint32_t parse_record(const uint8_t* data, size_t size) {
     return header * 31u;
 }
 
-}  // namespace
+// End of the anonymous namespace.
+}
 
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_shipit_demo_RecordParser_parse(
     JNIEnv* env,
-    jobject /* this */,
+    jobject thiz,
     jbyteArray record) {
     jsize size = env->GetArrayLength(record);
     jbyte* bytes = env->GetByteArrayElements(record, nullptr);

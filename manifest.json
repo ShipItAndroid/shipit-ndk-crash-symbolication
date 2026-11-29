@@ -106,7 +106,7 @@
     "code-symbol-level-none": {
       "description": "Broken flavor: debugSymbolLevel NONE. The release bundle carries no native debug metadata, so Play Console cannot symbolicate.",
       "file": "app/build.gradle.kts",
-      "startLine": 29,
+      "startLine": 30,
       "endLine": 36,
       "highlight": [
         34,
@@ -117,7 +117,7 @@
     "code-symbol-level-full": {
       "description": "Fixed flavor: debugSymbolLevel FULL. The build extracts debug info and symbol tables and packs them into the bundle.",
       "file": "app/build.gradle.kts",
-      "startLine": 43,
+      "startLine": 44,
       "endLine": 49,
       "highlight": [
         47,
@@ -139,11 +139,11 @@
     "code-ndk-stack": {
       "description": "Local symbolication: pipe the crash log buffer into ndk-stack with -sym pointing at the unstripped libraries AGP leaves under intermediates/cxx.",
       "file": "scripts/symbolicate.sh",
-      "startLine": 17,
-      "endLine": 22,
+      "startLine": 18,
+      "endLine": 23,
       "highlight": [
-        21,
-        22
+        22,
+        23
       ]
     }
   },
