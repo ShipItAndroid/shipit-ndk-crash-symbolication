@@ -160,7 +160,12 @@ class ProtoReader(
         when (wireType) {
             WIRE_VARINT -> varint()
             WIRE_FIXED64 -> pos += 8
-            WIRE_LENGTH -> pos += varint().toInt()
+            WIRE_LENGTH -> {
+                // Read the length first: "pos += varint()" would load
+                // pos before varint() advances it past the length bytes.
+                val length = varint().toInt()
+                pos += length
+            }
             WIRE_FIXED32 -> pos += 4
             else -> error("Unsupported wire type $wireType")
         }
